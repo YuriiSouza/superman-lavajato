@@ -3,6 +3,7 @@ import { ValidationPipe } from "@nestjs/common";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import * as cookieParser from "cookie-parser";
 import { AppModule } from "./app.module";
+import { PrismaService } from "./infrastructure/prisma/prisma.service";
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -38,6 +39,18 @@ async function bootstrap() {
   httpAdapter.get("/health", (_req: any, res: any) =>
     res.status(200).json({ status: "ok" }),
   );
+
+  // Faz uma consulta leve no banco. Usado pelo ping diário (keepalive.yml)
+  // para o Supabase gratuito não pausar o projeto por inatividade.
+  const prisma = app.get(PrismaService);
+  httpAdapter.get("/health/db", async (_req: any, res: any) => {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      res.status(200).json({ status: "ok", db: "ok" });
+    } catch {
+      res.status(503).json({ status: "error", db: "unreachable" });
+    }
+  });
 
   const port = process.env.PORT || 3001;
   await app.listen(port);

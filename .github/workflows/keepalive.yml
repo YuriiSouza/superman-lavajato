@@ -1,0 +1,24 @@
+name: Keepalive — banco Supabase
+
+# O Supabase gratuito pausa o projeto após 7 dias com pouco uso.
+# Este ping consulta o banco pelo backend duas vezes por dia.
+on:
+  schedule:
+    - cron: '0 12 * * *' # 09h em Brasília
+    - cron: '0 0 * * *' # 21h em Brasília
+  workflow_dispatch:
+
+jobs:
+  ping:
+    name: Ping no banco pelo backend
+    runs-on: ubuntu-latest
+    env:
+      BACKEND_URL: ${{ vars.BACKEND_URL || 'https://superman-lavajato.onrender.com' }}
+    steps:
+      - name: Chamar /health/db
+        run: |
+          # O Render gratuito leva até ~1 min para acordar, por isso as novas tentativas.
+          curl --fail --silent --show-error \
+            --max-time 120 \
+            --retry 5 --retry-delay 30 --retry-all-errors \
+            "$BACKEND_URL/health/db"
